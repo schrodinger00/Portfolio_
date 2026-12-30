@@ -12,7 +12,7 @@ const SPLASH_PATHS = [
   'M28 22c5 0 9 4 9 9s-4 9-9 9-9-4-9-9 4-9 9-9zm17-5c3 0 5.5 2.5 5.5 5.5S48 28 45 28s-5.5-2.5-5.5-5.5S42 17 45 17zM16 42c2.5 0 4.5 2 4.5 4.5S18.5 51 16 51s-4.5-2-4.5-4.5S13.5 42 16 42zm26 3c2 0 3.5 1.5 3.5 3.5S44 52 42 52s-3.5-1.5-3.5-3.5S40 45 42 45z',
 ];
 
-// 12 perimeter splashes total: 6 animated floats + 6 static settled archival flecks
+// Stratified perimeter splashes: 8 static merged into 1 single SVG + 4 gentle animated flecks
 const PAGE_SPLASH_ZONES = [
   { xMin: 2, xMax: 11, yMin: 14, yMax: 42, hideMobile: false, animated: true },
   { xMin: 3, xMax: 12, yMin: 52, yMax: 84, hideMobile: false, animated: false },
@@ -20,19 +20,22 @@ const PAGE_SPLASH_ZONES = [
   { xMin: 15, xMax: 30, yMin: 76, yMax: 90, hideMobile: true, animated: true },
   { xMin: 89, xMax: 97, yMin: 15, yMax: 44, hideMobile: false, animated: true },
   { xMin: 88, xMax: 97, yMin: 52, yMax: 85, hideMobile: false, animated: false },
-  { xMin: 71, xMax: 86, yMin: 8, yMax: 22, hideMobile: true, animated: true },
-  { xMin: 70, xMax: 85, yMin: 76, yMax: 90, hideMobile: true, animated: false },
-  { xMin: 32, xMax: 44, yMin: 6, yMax: 14, hideMobile: false, animated: true },
+  { xMin: 71, xMax: 86, yMin: 8, yMax: 22, hideMobile: true, animated: false },
+  { xMin: 70, xMax: 85, yMin: 76, yMax: 90, hideMobile: true, animated: true },
+  { xMin: 32, xMax: 44, yMin: 6, yMax: 14, hideMobile: false, animated: false },
   { xMin: 56, xMax: 68, yMin: 6, yMax: 14, hideMobile: false, animated: false },
   { xMin: 31, xMax: 44, yMin: 84, yMax: 93, hideMobile: false, animated: false },
-  { xMin: 56, xMax: 69, yMin: 84, yMax: 93, hideMobile: false, animated: true },
+  { xMin: 56, xMax: 69, yMin: 84, yMax: 93, hideMobile: false, animated: false },
 ];
 
-const PAGE_SPLASHES = (() => {
+const { STATIC_SPLASHES, ANIMATED_SPLASHES } = (() => {
   const rand = createSeededRand(9187);
-  return PAGE_SPLASH_ZONES.map((zone, idx) => {
+  const staticList = [];
+  const animatedList = [];
+
+  PAGE_SPLASH_ZONES.forEach((zone, idx) => {
     const isAccent = idx % 3 === 0;
-    const size = isAccent ? 18 + rand() * 10 : 10 + rand() * 7;
+    const size = Math.round(isAccent ? 18 + rand() * 10 : 10 + rand() * 7);
     const rotA = Math.round((rand() - 0.5) * 280);
     const rotB = rotA + Math.round((rand() > 0.5 ? 1 : -1) * (12 + rand() * 22));
     const dx = Math.round((rand() - 0.5) * 24);
@@ -40,32 +43,34 @@ const PAGE_SPLASHES = (() => {
     const duration = (18 + rand() * 10).toFixed(1);
     const delay = (-rand() * 22).toFixed(1);
     const opacity = isAccent ? (0.19 + rand() * 0.13).toFixed(2) : (0.24 + rand() * 0.16).toFixed(2);
+    const left = `${(zone.xMin + rand() * (zone.xMax - zone.xMin)).toFixed(1)}%`;
+    const top = `${(zone.yMin + rand() * (zone.yMax - zone.yMin)).toFixed(1)}%`;
+    const variant = idx % SPLASH_PATHS.length;
 
-    const styleVars = zone.animated
-      ? {
-          '--dx': `${dx}px`,
-          '--dy': `${dy}px`,
-          '--rot-a': `${rotA}deg`,
-          '--rot-b': `${rotB}deg`,
-          animationDuration: `${duration}s`,
-          animationDelay: `${delay}s`,
-        }
-      : {
-          transform: `rotate(${rotA}deg)`,
-        };
-
-    return {
+    const entry = {
       id: idx,
-      variant: idx % SPLASH_PATHS.length,
-      left: `${(zone.xMin + rand() * (zone.xMax - zone.xMin)).toFixed(1)}%`,
-      top: `${(zone.yMin + rand() * (zone.yMax - zone.yMin)).toFixed(1)}%`,
-      size: Math.round(size),
+      variant,
+      left,
+      top,
+      size,
+      rotA,
       opacity,
-      animated: zone.animated,
       hideMobile: zone.hideMobile,
-      styleVars,
+      styleVars: {
+        '--dx': `${dx}px`,
+        '--dy': `${dy}px`,
+        '--rot-a': `${rotA}deg`,
+        '--rot-b': `${rotB}deg`,
+        animationDuration: `${duration}s`,
+        animationDelay: `${delay}s`,
+      },
     };
+
+    if (zone.animated) animatedList.push(entry);
+    else staticList.push(entry);
   });
+
+  return { STATIC_SPLASHES: staticList, ANIMATED_SPLASHES: animatedList };
 })();
 
 export const InkPageSplashes = memo(function InkPageSplashes({ isPaused }) {
@@ -74,12 +79,33 @@ export const InkPageSplashes = memo(function InkPageSplashes({ isPaused }) {
       aria-hidden="true"
       className={`ink-page-splashes${isPaused ? ' is-paused' : ''}`}
     >
-      {PAGE_SPLASHES.map((item) => (
+      {/* Consolidated single SVG sheet for all static perimeter ink marks */}
+      <svg className="w-full h-full block" fill="currentColor">
+        {STATIC_SPLASHES.map((item) => (
+          <svg
+            key={item.id}
+            x={item.left}
+            y={item.top}
+            width={item.size}
+            height={item.size}
+            viewBox="0 0 64 64"
+            className={item.hideMobile ? 'hidden md:block' : undefined}
+            style={{ opacity: item.opacity }}
+          >
+            <g transform={`rotate(${item.rotA} 32 32)`}>
+              <path d={SPLASH_PATHS[item.variant]} />
+            </g>
+          </svg>
+        ))}
+      </svg>
+
+      {/* Four light GPU-composited floating flecks paused automatically when inactive or off Hero */}
+      {ANIMATED_SPLASHES.map((item) => (
         <svg
           key={item.id}
           viewBox="0 0 64 64"
           fill="currentColor"
-          className={`ink-page-splash${item.animated ? ' is-animated' : ''}${item.hideMobile ? ' hidden md:block' : ''}`}
+          className={`ink-page-splash is-animated${item.hideMobile ? ' hidden md:block' : ''}`}
           style={{
             left: item.left,
             top: item.top,

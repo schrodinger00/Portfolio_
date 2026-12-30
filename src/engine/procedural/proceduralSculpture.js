@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attachBoxHitProxy } from '../loaders/meshShellUtils.js';
 
 const FINGER_SPECS = [
   { x: -0.22, len: 0.56, rad: 0.068, curl: 0.52, splay: 0.12 },
@@ -129,11 +130,45 @@ export function buildProceduralHandsGroup(proceduralHandTex) {
 
   const handsPair = new THREE.Group();
   const leftHand = buildSculptedHandHalf(false, boneMat, wristMat);
-  leftHand.position.set(-0.56, 0.0, 0.04);
+  leftHand.name = 'leftHandGroup';
+  leftHand.rotation.order = 'ZYX';
+  const leftRestPos = new THREE.Vector3(-0.56, 0.0, 0.04);
+  leftHand.position.copy(leftRestPos);
+  leftHand.traverse((c) => {
+    if (c.isMesh) c.userData.partRole = 'hand-left';
+  });
+
   const rightHand = buildSculptedHandHalf(true, boneMat, wristMat);
-  rightHand.position.set(0.56, 0.0, 0.04);
+  rightHand.name = 'rightHandGroup';
+  rightHand.rotation.order = 'ZYX';
+  const rightRestPos = new THREE.Vector3(0.56, 0.0, 0.04);
+  rightHand.position.copy(rightRestPos);
+  rightHand.traverse((c) => {
+    if (c.isMesh) c.userData.partRole = 'hand-right';
+  });
+
+  const leftProxy = attachBoxHitProxy(
+    leftHand,
+    new THREE.Vector3(0.86, 1.32, 0.64),
+    new THREE.Vector3(0, 0.12, 0.04),
+    'left'
+  );
+  const rightProxy = attachBoxHitProxy(
+    rightHand,
+    new THREE.Vector3(0.86, 1.32, 0.64),
+    new THREE.Vector3(0, 0.12, 0.04),
+    'right'
+  );
+
   handsPair.add(leftHand, rightHand);
-  return handsPair;
+  return {
+    wrapper: handsPair,
+    leftHandGroup: leftHand,
+    rightHandGroup: rightHand,
+    leftRestPos,
+    rightRestPos,
+    hitProxies: [leftProxy, rightProxy],
+  };
 }
 
 export function buildProceduralEyeGroup(proceduralEyeTex, proceduralRingTex) {

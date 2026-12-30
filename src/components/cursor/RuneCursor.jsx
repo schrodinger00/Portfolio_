@@ -30,6 +30,7 @@ export const RuneCursor = memo(function RuneCursor({ isPaused = false }) {
     if (!enabled || isPaused || !cursorEl) return;
 
     let overTarget = false;
+    let overExternal = false;
     let isDown = false;
     let isActive = false;
     let visible = false;
@@ -39,11 +40,16 @@ export const RuneCursor = memo(function RuneCursor({ isPaused = false }) {
     let nextY = 0;
 
     const refresh = () => {
-      const next = overTarget || isDown;
+      const next = overTarget || overExternal || isDown;
       if (next !== isActive) {
         isActive = next;
         cursorEl.classList.toggle('is-active', next);
       }
+    };
+
+    const handleExternalLock = (e) => {
+      overExternal = Boolean(e.detail);
+      refresh();
     };
 
     const flushPointerPosition = () => {
@@ -119,6 +125,7 @@ export const RuneCursor = memo(function RuneCursor({ isPaused = false }) {
       }
       visible = false;
       overTarget = false;
+      overExternal = false;
       isDown = false;
       lastCheckedTarget = null;
       cursorEl.style.opacity = '0';
@@ -131,6 +138,7 @@ export const RuneCursor = memo(function RuneCursor({ isPaused = false }) {
     document.addEventListener('pointerout', handlePointerOut, { passive: true });
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('pointerup', handlePointerUp, { passive: true });
+    window.addEventListener('atelier:cursor-lock', handleExternalLock);
     window.addEventListener('blur', handleLeave);
     document.documentElement.addEventListener('mouseleave', handleLeave);
 
@@ -143,6 +151,7 @@ export const RuneCursor = memo(function RuneCursor({ isPaused = false }) {
       document.removeEventListener('pointerout', handlePointerOut);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('atelier:cursor-lock', handleExternalLock);
       window.removeEventListener('blur', handleLeave);
       document.documentElement.removeEventListener('mouseleave', handleLeave);
     };

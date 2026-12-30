@@ -10,11 +10,16 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 const createPose = () => ({ rx: 0, ry: 0, gx: 0, gy: 0, glare: 0, lift: 0 });
 
-// Shared singleton coordinator avoids duplicate window listeners & RAF loops across cards
+// Shared singleton coordinator avoids duplicate window listeners, IntersectionObservers & RAF loops across cards
 const gyroCoordinator = {
   cards: new Set(),
+  cardByElement: new WeakMap(),
+  observer: null,
   ambientTarget: createPose(),
   hasDeviceGyro: false,
+  hasPendingPointer: false,
+  pendingClientX: 0,
+  pendingClientY: 0,
   baseBeta: null,
   baseGamma: null,
   vw: 1,
@@ -27,21 +32,39 @@ const gyroCoordinator = {
 };
 
 function applyCardTransforms(entry) {
-  const { current, frameRef, glareRef, artRef } = entry;
+  const { current, frameRef, glareRef, artRef, lastStyle } = entry;
 
   if (frameRef.current) {
-    frameRef.current.style.transform = `translate3d(0, ${current.lift.toFixed(2)}px, 0) rotateX(${current.rx.toFixed(2)}deg) rotateY(${current.ry.toFixed(2)}deg)`;
+    const nextFrame = `translate3d(0, ${current.lift.toFixed(2)}px, 0) rotateX(${current.rx.toFixed(2)}deg) rotateY(${current.ry.toFixed(2)}deg)`;
+    if (nextFrame !== lastStyle.frame) {
+      lastStyle.frame = nextFrame;
+      frameRef.current.style.transform = nextFrame;
+    }
   }
 
   if (glareRef.current) {
-    glareRef.current.style.transform = `translate3d(${current.gx.toFixed(2)}%, ${current.gy.toFixed(2)}%, 0)`;
-    glareRef.current.style.opacity = current.glare.toFixed(3);
+    const nextGlareOp = current.glare.toFixed(3);
+    if (nextGlareOp !== lastStyle.glareOp) {
+      lastStyle.glareOp = nextGlareOp;
+      glareRef.current.style.opacity = nextGlareOp;
+    }
+    if (current.glare > 0.002) {
+      const nextGlareTf = `translate3d(${current.gx.toFixed(2)}%, ${current.gy.toFixed(2)}%, 0)`;
+      if (nextGlareTf !== lastStyle.glareTf) {
+        lastStyle.glareTf = nextGlareTf;
+        glareRef.current.style.transform = nextGlareTf;
+      }
+    }
   }
 
   if (artRef.current) {
     const px = (current.ry / MAX_HOVER_TILT_DEG) * PARALLAX_PX;
     const py = (-current.rx / MAX_HOVER_TILT_DEG) * PARALLAX_PX;
-    artRef.current.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) scale(1.025)`;
+    const nextArt = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) scale(1.025)`;
+    if (nextArt !== lastStyle.art) {
+      lastStyle.art = nextArt;
+      artRef.current.style.transform = nextArt;
+    }
   }
 }
 
@@ -55,7 +78,7 @@ function resetEntryToNeutral(entry) {
 
 function wakeAmbientEntries() {
   for (const entry of gyroCoordinator.cards) {
-    if (!entry.isHovered && !entry.isPaused) {
+    if (!entry.isHovered && !entry.isPaused && !entry.isOffscreen) {
       entry.isSettled = false;
     }
   }
@@ -69,6 +92,20 @@ function scheduleSharedTick() {
     gyroCoordinator.rafId = null;
     if (gyroCoordinator.reducedMotion || gyroCoordinator.cards.size === 0) return;
 
+    if (gyroCoordinator.hasPendingPointer) {
+      gyroCoordinator.hasPendingPointer = false;
+      const vx = clamp((gyroCoordinator.pendingClientX / gyroCoordinator.vw) * 2 - 1, -1, 1);
+      const vy = clamp((gyroCoordinator.pendingClientY / gyroCoordinator.vh) * 2 - 1, -1, 1);
+      const a = gyroCoordinator.ambientTarget;
+      a.rx = -vy * MAX_AMBIENT_TILT_DEG;
+      a.ry = vx * MAX_AMBIENT_TILT_DEG;
+      a.gx = vx * 22;
+      a.gy = vy * 22;
+      a.glare = 0.2;
+      a.lift = 0;
+      wakeAmbientEntries();
+    }
+
     const dt = Math.min((now - gyroCoordinator.lastTime) * 0.001, 0.05);
     gyroCoordinator.lastTime = now;
     const ease = 1 - Math.exp(-11 * Math.max(dt, 0.001));
@@ -76,7 +113,7 @@ function scheduleSharedTick() {
     let anyMoving = false;
 
     for (const entry of gyroCoordinator.cards) {
-      if (entry.isPaused || entry.isSettled) continue;
+      if (entry.isPaused || entry.isOffscreen || entry.isSettled) continue;
 
       const t = entry.isHovered ? entry.target : gyroCoordinator.ambientTarget;
       const c = entry.current;
@@ -122,17 +159,9 @@ function updateViewportSize() {
 
 function handleSharedPointerMove(e) {
   if (gyroCoordinator.hasDeviceGyro || e.pointerType === 'touch') return;
-  const vx = clamp((e.clientX / gyroCoordinator.vw) * 2 - 1, -1, 1);
-  const vy = clamp((e.clientY / gyroCoordinator.vh) * 2 - 1, -1, 1);
-
-  const a = gyroCoordinator.ambientTarget;
-  a.rx = -vy * MAX_AMBIENT_TILT_DEG;
-  a.ry = vx * MAX_AMBIENT_TILT_DEG;
-  a.gx = vx * 22;
-  a.gy = vy * 22;
-  a.glare = 0.2;
-  a.lift = 0;
-  wakeAmbientEntries();
+  gyroCoordinator.pendingClientX = e.clientX;
+  gyroCoordinator.pendingClientY = e.clientY;
+  gyroCoordinator.hasPendingPointer = true;
   scheduleSharedTick();
 }
 
@@ -211,6 +240,29 @@ function attachSharedListeners() {
       window.addEventListener('pointerdown', requestIOSGyroIfNeeded, { passive: true, once: true });
     }
   }
+
+  if (typeof IntersectionObserver === 'function' && !gyroCoordinator.observer) {
+    gyroCoordinator.observer = new IntersectionObserver(
+      (entries) => {
+        let shouldWake = false;
+        for (let i = 0; i < entries.length; i++) {
+          const ioEntry = entries[i];
+          const cardEntry = gyroCoordinator.cardByElement.get(ioEntry.target);
+          if (!cardEntry) continue;
+          const off = !ioEntry.isIntersecting;
+          if (cardEntry.isOffscreen !== off) {
+            cardEntry.isOffscreen = off;
+            if (!off && !cardEntry.isPaused) {
+              cardEntry.isSettled = false;
+              shouldWake = true;
+            }
+          }
+        }
+        if (shouldWake) scheduleSharedTick();
+      },
+      { threshold: 0.01 }
+    );
+  }
 }
 
 function detachSharedListenersIfEmpty() {
@@ -221,6 +273,9 @@ function detachSharedListenersIfEmpty() {
     cancelAnimationFrame(gyroCoordinator.rafId);
     gyroCoordinator.rafId = null;
   }
+
+  gyroCoordinator.observer?.disconnect();
+  gyroCoordinator.observer = null;
 
   gyroCoordinator.motionQuery?.removeEventListener?.('change', handleMotionPreferenceChange);
   gyroCoordinator.motionQuery = null;
@@ -249,8 +304,10 @@ export function useCardGyroscope({ isPaused = false } = {}) {
       target: createPose(),
       isHovered: false,
       isSettled: true,
+      isOffscreen: false,
       isPaused,
       cachedRect: null,
+      lastStyle: { frame: '', glareTf: '', glareOp: '', art: '' },
     };
   }
 
@@ -259,15 +316,27 @@ export function useCardGyroscope({ isPaused = false } = {}) {
     entry.isPaused = isPaused;
     if (isPaused) {
       resetEntryToNeutral(entry);
+    } else if (!entry.isOffscreen) {
+      entry.isSettled = false;
+      scheduleSharedTick();
     }
   }, [isPaused]);
 
   useEffect(() => {
     const entry = entryRef.current;
+    const stageEl = stageRef.current;
     gyroCoordinator.cards.add(entry);
     attachSharedListeners();
+    if (stageEl && gyroCoordinator.observer) {
+      gyroCoordinator.cardByElement.set(stageEl, entry);
+      gyroCoordinator.observer.observe(stageEl);
+    }
 
     return () => {
+      if (stageEl && gyroCoordinator.observer) {
+        gyroCoordinator.observer.unobserve(stageEl);
+        gyroCoordinator.cardByElement.delete(stageEl);
+      }
       gyroCoordinator.cards.delete(entry);
       detachSharedListenersIfEmpty();
     };

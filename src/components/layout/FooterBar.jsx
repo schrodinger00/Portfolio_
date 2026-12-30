@@ -1,19 +1,49 @@
 import { memo } from 'react';
 import { STUDIO_CONTACT } from '../../config/portfolioData.js';
 import { MOOD_THEMES, getMoodTheme } from '../../config/moodThemes.js';
+import { FooterRuneDivider } from './FooterRuneDivider.jsx';
 
 export const FooterBar = memo(function FooterBar({
   moodIndex = 0,
   onChangeMood,
+  isHero = true,
+  footerEyeSlotRef,
+  footerMirrorCanvasRef,
+  showMirrorCanvas = false,
+  eyeSnapshotUrl = '',
   isDrawerOpen,
+  showDrawerButton = true,
+  drawerButtonLabel = 'MODELS & SHADER',
   onToggleDrawer,
+  onScrollToHero,
   onOpenAbout,
 }) {
   const activeMood = getMoodTheme(moodIndex);
+  const showEye = !isHero;
+  const displayDrawerBtn = isHero && showDrawerButton;
 
   return (
-    <footer className="relative z-20 w-full px-4 sm:px-8 pb-5 pt-2">
-      <div className="max-w-[1620px] mx-auto flex flex-wrap items-center justify-between gap-4 border-t border-ink/15 pt-3.5">
+    <footer
+      className="sticky bottom-0 z-20 w-full px-4 sm:px-8 pb-4 pt-6 sm:pt-7"
+      style={{
+        background:
+          'linear-gradient(to top, var(--paper-base) 0%, var(--paper-base) 42%, color-mix(in srgb, var(--paper-base) 52%, transparent) 72%, color-mix(in srgb, var(--paper-base) 0%, transparent) 100%)',
+      }}
+    >
+      <FooterRuneDivider
+        showEye={showEye}
+        footerEyeSlotRef={footerEyeSlotRef}
+        footerMirrorCanvasRef={footerMirrorCanvasRef}
+        showMirrorCanvas={!isHero && showMirrorCanvas}
+        eyeSnapshotUrl={eyeSnapshotUrl}
+        onClickEye={onScrollToHero}
+      />
+
+      <div
+        className={`max-w-[1620px] mx-auto flex flex-wrap items-center justify-between gap-4 ${
+          showEye ? 'pt-7 sm:pt-5' : 'pt-3.5'
+        }`}
+      >
         {/* Bottom-Left: Color-as-Mood Tone Selector (replaces Ink Trail droplets) */}
         <div
           className="flex items-center gap-2.5 sm:min-w-[215px]"
@@ -35,11 +65,10 @@ export const FooterBar = memo(function FooterBar({
                   aria-label={mood.ariaLabel}
                   aria-pressed={isActive}
                   title={mood.title}
-                  className={`w-7 h-7 rounded-full border flex items-center justify-center transition-all duration-200 cursor-pointer ${
-                    isActive
-                      ? 'border-ink/45 bg-ink/[0.06] scale-105'
-                      : 'border-transparent hover:border-ink/25 hover:scale-105 opacity-80 hover:opacity-100'
-                  }`}
+                  className={`w-7 h-7 rounded-full border flex items-center justify-center transition-[transform,opacity,background-color,border-color] duration-200 cursor-pointer ${isActive
+                    ? 'border-ink/45 bg-ink/[0.06] scale-105'
+                    : 'border-transparent hover:border-ink/25 hover:scale-105 opacity-80 hover:opacity-100'
+                    }`}
                 >
                   <svg width="13" height="16" viewBox="0 0 16 20" fill="none" aria-hidden="true">
                     <path
@@ -65,16 +94,21 @@ export const FooterBar = memo(function FooterBar({
           </span>
         </div>
 
-        {/* Bottom-Center: Quiet Minimal Pill Button 'MODELS & SHADER' */}
+        {/* Bottom-Center: Studio Shader Pill cleanly shown on Hero; off-Hero center hosts the Saturn-Eye */}
         <button
           type="button"
           id="ToggleDrawerBtn"
           aria-expanded={isDrawerOpen}
           aria-controls="StudioDrawer"
+          aria-hidden={!displayDrawerBtn}
+          tabIndex={displayDrawerBtn ? 0 : -1}
           onClick={onToggleDrawer}
-          className="px-5 py-2 rounded-full border border-ink/35 bg-paper-light/85 hover:bg-ink hover:text-paper-light text-ink font-mono text-[11px] tracking-[0.2em] uppercase transition-all duration-200 shadow-sm cursor-pointer"
+          className={`px-5 py-2 rounded-full border border-ink/35 bg-paper-light/85 hover:bg-ink hover:text-paper-light text-ink font-mono text-[11px] tracking-[0.2em] uppercase transition-[opacity,transform,color,background-color,border-color] duration-200 shadow-sm cursor-pointer ${displayDrawerBtn
+            ? 'opacity-100 scale-100'
+            : 'hidden sm:inline-flex opacity-0 pointer-events-none scale-95'
+            }`}
         >
-          MODELS &amp; SHADER
+          {drawerButtonLabel}
         </button>
 
         {/* Bottom-Right: Monochrome GitHub, LinkedIn, and Custom 'MR' Monogram SVG */}

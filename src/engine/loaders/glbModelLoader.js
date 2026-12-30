@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { splitEyeIntoCoreAndRings } from './eyeMeshSplitter.js';
+import { splitHandsIntoLeftAndRight, preparePreSculptedAboutHands } from './handMeshSplitter.js';
 import { consumePrefetchedGlb } from './assetPrefetch.js';
 
 export function detectModelSlot(filename, sizeVec) {
@@ -37,7 +38,27 @@ export function normalizeLoadedGltf(gltf, filename, forcedSlot = null) {
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
 
   const slot = forcedSlot || detectModelSlot(filename, rawSize);
-  const targetExtent = slot === 'hands' ? 2.15 : 1.18;
+  const targetExtent = slot === 'hands' ? 2.15 : slot === 'aboutHands' ? 2.25 : 1.18;
+
+  // Dedicated pre-sculpted Creation-of-Adam hands asset for Profile/About section
+  if (slot === 'aboutHands') {
+    const aboutHands = preparePreSculptedAboutHands(loadedRoot, targetExtent);
+    if (aboutHands) {
+      return {
+        wrapper: aboutHands.wrapper,
+        slot,
+        eyeCoreGroup: null,
+        ringEntries: [],
+        leftHandGroup: aboutHands.leftHandGroup,
+        rightHandGroup: aboutHands.rightHandGroup,
+        leftTipLocalX: aboutHands.leftTipLocalX,
+        rightTipLocalX: aboutHands.rightTipLocalX,
+        leftWidth: aboutHands.leftWidth,
+        rightWidth: aboutHands.rightWidth,
+        hitProxies: aboutHands.hitProxies,
+      };
+    }
+  }
 
   // For eye models with fused eyeball + rings, split into animated core & atom orbital rings
   if (slot === 'eye') {
@@ -48,6 +69,26 @@ export function normalizeLoadedGltf(gltf, filename, forcedSlot = null) {
         slot,
         eyeCoreGroup: splitResult.eyeCoreGroup,
         ringEntries: splitResult.ringEntries,
+      };
+    }
+  }
+
+  // Split dual-hand models into independent left/right groups for Profile choreography
+  if (slot === 'hands') {
+    const splitHands = splitHandsIntoLeftAndRight(loadedRoot, targetExtent);
+    if (splitHands) {
+      return {
+        wrapper: splitHands.wrapper,
+        slot,
+        eyeCoreGroup: null,
+        ringEntries: [],
+        leftHandGroup: splitHands.leftHandGroup,
+        rightHandGroup: splitHands.rightHandGroup,
+        leftRestPos: splitHands.leftRestPos,
+        rightRestPos: splitHands.rightRestPos,
+        leftTipSpan: splitHands.leftTipSpan,
+        rightTipSpan: splitHands.rightTipSpan,
+        hitProxies: splitHands.hitProxies,
       };
     }
   }
@@ -66,6 +107,11 @@ export function normalizeLoadedGltf(gltf, filename, forcedSlot = null) {
     slot,
     eyeCoreGroup: slot === 'eye' ? loadedRoot : null,
     ringEntries: [],
+    leftHandGroup: null,
+    rightHandGroup: null,
+    leftRestPos: null,
+    rightRestPos: null,
+    hitProxies: [],
   };
 }
 

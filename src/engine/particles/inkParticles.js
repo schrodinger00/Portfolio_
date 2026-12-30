@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createSeededRand } from '../procedural/prng.js';
 
 const PARTICLE_COUNT = 44;
+const BURST_COUNT = 22;
+const TOTAL_COUNT = PARTICLE_COUNT + BURST_COUNT;
 const HALF_HEIGHT = 1.85;
 
 function createInkSplashAtlasTexture() {
@@ -99,10 +101,29 @@ export function createInkParticleSystem(dpr = 1, particleColor = '#141311') {
   const atlasTex = createInkSplashAtlasTexture();
 
   const geometry = new THREE.BufferGeometry();
-  const positions = new Float32Array(PARTICLE_COUNT * 3);
-  const params = new Float32Array(PARTICLE_COUNT * 4); // seed, speed, sizePx, tileIndex (0..3)
+  const positions = new Float32Array(TOTAL_COUNT * 3);
+  const params = new Float32Array(TOTAL_COUNT * 4); // seed, speed, sizePx, tileIndex (0..3)
+  const burstDirections = new Float32Array(TOTAL_COUNT * 3); // xyz unit burst vector + burst flag
 
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
+  for (let i = 0; i < TOTAL_COUNT; i++) {
+    const isBurst = i >= PARTICLE_COUNT;
+    if (isBurst) {
+      const a = ((i - PARTICLE_COUNT) / BURST_COUNT) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+      const elev = (rand() - 0.5) * 0.85;
+      const spd = 0.55 + rand() * 0.95;
+      positions[i * 3 + 0] = 0;
+      positions[i * 3 + 1] = 0;
+      positions[i * 3 + 2] = 0;
+      burstDirections[i * 3 + 0] = Math.cos(a) * spd;
+      burstDirections[i * 3 + 1] = elev * spd;
+      burstDirections[i * 3 + 2] = Math.sin(a) * 0.35 * spd;
+      params[i * 4 + 0] = 1.0 + rand(); // >= 1.0 tags pooled burst particle
+      params[i * 4 + 1] = 0.4 + rand() * 0.55;
+      params[i * 4 + 2] = 7.0 + rand() * 7.5;
+      params[i * 4 + 3] = Math.floor(rand() * 4);
+      continue;
+    }
+
     const isHalo = i < PARTICLE_COUNT * 0.6;
     let x;
     let y;
@@ -132,7 +153,7 @@ export function createInkParticleSystem(dpr = 1, particleColor = '#141311') {
           ? 7.5 + rand() * 5.0
           : 4.0 + rand() * 2.8;
 
-    params[i * 4 + 0] = rand();
+    params[i * 4 + 0] = rand(); // 0..1 ambient fleck
     params[i * 4 + 1] = 0.14 + rand() * 0.34;
     params[i * 4 + 2] = sizePx;
     params[i * 4 + 3] = Math.floor(rand() * 4);
@@ -140,6 +161,7 @@ export function createInkParticleSystem(dpr = 1, particleColor = '#141311') {
 
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('aParams', new THREE.BufferAttribute(params, 4));
+  geometry.setAttribute('aBurstDir', new THREE.BufferAttribute(burstDirections, 3));
 
   const material = new THREE.ShaderMaterial({
     transparent: true,
@@ -150,25 +172,56 @@ export function createInkParticleSystem(dpr = 1, particleColor = '#141311') {
       uDpr: { value: dpr },
       uAtlas: { value: atlasTex },
       uParticleColor: { value: new THREE.Color(particleColor) },
+      uBurstOrigin: { value: new THREE.Vector3(0, 0, 0) },
+      uBurstStart: { value: -10.0 },
     },
     vertexShader: /* glsl */ `
       attribute vec4 aParams;
+      attribute vec3 aBurstDir;
       uniform float uTime;
       uniform float uDpr;
+      uniform vec3 uBurstOrigin;
+      uniform float uBurstStart;
 
       varying vec2 vTileOffset;
       varying vec2 vSpin;
       varying float vOpacity;
 
       void main() {
-        float seed = aParams.x;
+        float rawSeed = aParams.x;
         float speed = aParams.y;
         float sizePx = aParams.z;
         float tileIdx = aParams.w;
 
+        vTileOffset = vec2(mod(tileIdx, 2.0) * 0.5, floor(tileIdx * 0.5) * 0.5);
+
+        if (rawSeed >= 1.0) {
+          float age = uTime - uBurstStart;
+          if (age < 0.0 || age > 0.95) {
+            vSpin = vec2(1.0, 0.0);
+            vOpacity = 0.0;
+            gl_PointSize = 0.0;
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+          }
+          float burstSeed = fract(rawSeed);
+          float angle = burstSeed * 6.283185 + age * (1.8 + burstSeed * 2.2);
+          vSpin = vec2(cos(angle), sin(angle));
+          float invAge = 1.0 - clamp(age / 0.95, 0.0, 1.0);
+          float ease = 1.0 - invAge * invAge * invAge;
+          vec3 burstPos = uBurstOrigin + aBurstDir * (ease * 0.92);
+          burstPos.y -= age * age * 0.18;
+          vOpacity = (1.0 - smoothstep(0.18, 0.95, age)) * 0.88;
+          vec4 mvBurst = modelViewMatrix * vec4(burstPos, 1.0);
+          float bDist = max(-mvBurst.z, 0.9);
+          gl_PointSize = clamp(sizePx * (3.6 / bDist) * uDpr, 2.5, 22.0 * uDpr);
+          gl_Position = projectionMatrix * mvBurst;
+          return;
+        }
+
+        float seed = rawSeed;
         float angle = seed * 6.283185 + uTime * (0.18 + seed * 0.32) * (seed > 0.5 ? 1.0 : -1.0);
         vSpin = vec2(cos(angle), sin(angle));
-        vTileOffset = vec2(mod(tileIdx, 2.0) * 0.5, floor(tileIdx * 0.5) * 0.5);
 
         float span = ${HALF_HEIGHT.toFixed(2)} * 2.0;
         float rawY = position.y + uTime * speed * 0.16;
@@ -223,11 +276,20 @@ export function createInkParticleSystem(dpr = 1, particleColor = '#141311') {
   points.frustumCulled = false;
   points.renderOrder = 2;
 
+  let latestElapsedTime = 0;
+
   return {
     points,
     update(elapsedTime, parallaxYaw = 0) {
+      latestElapsedTime = elapsedTime;
       material.uniforms.uTime.value = elapsedTime;
       points.rotation.y = parallaxYaw * 0.45;
+    },
+    emitBurst(worldPos) {
+      if (worldPos) {
+        material.uniforms.uBurstOrigin.value.copy(worldPos);
+      }
+      material.uniforms.uBurstStart.value = latestElapsedTime;
     },
     setDpr(nextDpr) {
       material.uniforms.uDpr.value = nextDpr;

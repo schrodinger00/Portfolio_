@@ -1,18 +1,55 @@
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { MODAL_HEADERS } from '../../config/portfolioData.js';
 import { ProjectsModalContent } from './ProjectsModalContent.jsx';
 import { ArtworkModalContent } from './ArtworkModalContent.jsx';
 import { AboutModalContent } from './AboutModalContent.jsx';
+import { ResumeModalContent } from './ResumeModalContent.jsx';
 import { ContactModalContent } from './ContactModalContent.jsx';
+import { ProjectCaseStudyContent } from './ProjectCaseStudyContent.jsx';
+import { ArtworkFolioModalContent } from './ArtworkFolioModalContent.jsx';
 
 export const EditorialModal = memo(function EditorialModal({
   activeModal,
+  activeProject,
+  activeFolio,
   onClose,
+  onStepProject,
+  onStepFolio,
   artworkPreviews,
   onSwapCardFromModal,
 }) {
-  if (!activeModal) return null;
-  const header = MODAL_HEADERS[activeModal];
+  useEffect(() => {
+    if (!activeProject && !activeFolio) return undefined;
+    const handleArrows = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (activeProject) onStepProject?.(-1);
+        else if (activeFolio) onStepFolio?.(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (activeProject) onStepProject?.(1);
+        else if (activeFolio) onStepFolio?.(1);
+      }
+    };
+    window.addEventListener('keydown', handleArrows);
+    return () => window.removeEventListener('keydown', handleArrows);
+  }, [activeProject, activeFolio, onStepProject, onStepFolio]);
+
+  if (!activeModal && !activeProject && !activeFolio) return null;
+
+  const header = activeProject
+    ? {
+        eyebrow: `${activeProject.plate} • ${activeProject.year}`,
+        title: activeProject.title,
+      }
+    : activeFolio
+      ? {
+          eyebrow: `GRIMOIRE FOLIO ${activeFolio.roman} • ${activeFolio.year || 'ARCHIVAL'}`,
+          title: activeFolio.title,
+        }
+      : MODAL_HEADERS[activeModal];
   if (!header) return null;
 
   return (
@@ -63,15 +100,31 @@ export const EditorialModal = memo(function EditorialModal({
 
         {/* Modal Dynamic Content Container */}
         <div className="archival-scroll flex-1 overflow-y-auto px-6 sm:px-8 py-6 text-ink">
-          {activeModal === 'projects' && <ProjectsModalContent />}
-          {activeModal === 'artwork' && (
-            <ArtworkModalContent
-              previews={artworkPreviews}
-              onSwapCard={onSwapCardFromModal}
+          {activeProject ? (
+            <ProjectCaseStudyContent
+              project={activeProject}
+              onStepProject={onStepProject}
             />
+          ) : activeFolio ? (
+            <ArtworkFolioModalContent
+              key={activeFolio.roman}
+              folio={activeFolio}
+              onStepFolio={onStepFolio}
+            />
+          ) : (
+            <>
+              {activeModal === 'projects' && <ProjectsModalContent />}
+              {activeModal === 'artwork' && (
+                <ArtworkModalContent
+                  previews={artworkPreviews}
+                  onSwapCard={onSwapCardFromModal}
+                />
+              )}
+              {activeModal === 'about' && <AboutModalContent />}
+              {activeModal === 'resume' && <ResumeModalContent />}
+              {activeModal === 'contact' && <ContactModalContent />}
+            </>
           )}
-          {activeModal === 'about' && <AboutModalContent />}
-          {activeModal === 'contact' && <ContactModalContent />}
         </div>
       </div>
     </div>

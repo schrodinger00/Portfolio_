@@ -4,7 +4,7 @@ export function ProjectsModalContent() {
   return (
     <div className="space-y-6">
       <p className="font-serif text-lg sm:text-xl text-ink-soft leading-relaxed">
-        Interactive graphics architectures, non-photorealistic rendering pipelines, and tactile TypeScript interfaces crafted with archival precision.
+        Enterprise C# and ASP.NET systems, PHP/Laravel APIs, Google Cloud backends, and user-tested UI/UX prototypes crafted by Qolby Fahrul Rizky.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {PROJECT_STUDIES.map((study) => (

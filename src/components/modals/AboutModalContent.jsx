@@ -4,10 +4,10 @@ export function AboutModalContent() {
   return (
     <div className="space-y-5 text-sm text-ink-soft leading-relaxed">
       <p className="font-serif text-xl sm:text-2xl text-ink leading-snug">
-        MR is an independent creative engineering and illustration practice dedicated to bringing the tactile warmth of archival printmaking to real-time 3D web spaces.
+        Qolby Fahrul Rizky is a Software Developer and designer from Bandung, Indonesia (STMIK Bandung, Information System — GPA 3.91) bridging reliable backend systems with expressive visual craft.
       </p>
       <p>
-        Rather than treating digital screens as sterile glass, this atelier approaches every viewport as a sheet of heavy cold-press cotton rag—sensitive to pressure, velocity, light angle, and the subtle tooth of India ink.
+        From enterprise C# and ASP.NET banking tools at PT. Bank Central Asia to Laravel APIs, Google Cloud services, Scrum product leadership, and 2 years of freelance logo &amp; vector design, every project pairs structured engineering with deliberate user experience.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
         {PRACTICE_DISCIPLINES.map((item) => (

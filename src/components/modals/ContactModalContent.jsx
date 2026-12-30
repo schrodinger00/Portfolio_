@@ -71,25 +71,18 @@ export function ContactModalContent() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-        <div className="p-4 rounded-xl border border-ink/15">
-          <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-ink-muted mb-1">
-            AVAILABILITY
+        <div className="p-4 rounded-xl border border-ink/15 space-y-1">
+          <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-ink-muted">
+            DIRECT PHONE &amp; BASE
           </div>
-          <div className="text-ink font-medium">{STUDIO_CONTACT.availability}</div>
+          <div className="text-ink font-medium">{STUDIO_CONTACT.phone}</div>
+          <div className="text-ink-soft text-[11px]">{STUDIO_CONTACT.location}</div>
         </div>
-        <div className="p-4 rounded-xl border border-ink/15">
-          <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-ink-muted mb-1">
+        <div className="p-4 rounded-xl border border-ink/15 space-y-1">
+          <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-ink-muted">
             CHANNELS
           </div>
-          <div className="flex items-center gap-4 text-ink font-medium">
-            <a
-              href={STUDIO_CONTACT.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:opacity-70"
-            >
-              GitHub
-            </a>
+          <div className="flex flex-wrap items-center gap-4 text-ink font-medium pt-0.5">
             <a
               href={STUDIO_CONTACT.linkedinUrl}
               target="_blank"
@@ -97,6 +90,22 @@ export function ContactModalContent() {
               className="underline hover:opacity-70"
             >
               LinkedIn
+            </a>
+            <a
+              href={STUDIO_CONTACT.portfolioGithubUrl || STUDIO_CONTACT.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-70"
+            >
+              GitHub (Qcumber19)
+            </a>
+            <a
+              href={STUDIO_CONTACT.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-70"
+            >
+              GitHub (schrodinger00)
             </a>
           </div>
         </div>
