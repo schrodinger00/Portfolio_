@@ -429,6 +429,7 @@ export const STUDIO_CONTACT = {
   availability: 'Software Developer • Bandung, Indonesia',
   githubUrl: 'https://github.com/schrodinger00',
   portfolioGithubUrl: 'https://github.com/Qcumber19',
+  portfolioUrl: 'https://kafka.cloudvea.site',
   linkedinUrl: 'https://www.linkedin.com/in/qolby-fahrul-rizky/',
   formEndpoint: null,
 };

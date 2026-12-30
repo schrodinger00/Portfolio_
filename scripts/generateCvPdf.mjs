@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
@@ -8,7 +9,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const LEGACY_PDF = path.join(PUBLIC_DIR, 'cv-qolby-fahrul-rizky.pdf');
 const OUT_ATS_PDF = path.join(PUBLIC_DIR, 'cv-qolby-fahrul-rizky-ats.pdf');
 const OUT_CREATIVE_PDF = path.join(PUBLIC_DIR, 'cv-qolby-fahrul-rizky-creative.pdf');
-const USER_DIR = path.join(ROOT, '.tmp_chrome_cv_pdf');
+const USER_DIR = path.join(os.tmpdir(), 'portfolio_cv_pdf_proc');
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 const ATS_HTML = /* html */ `<!doctype html>
@@ -327,6 +328,8 @@ const ATS_HTML = /* html */ `<!doctype html>
               <span class="sep">|</span>
               <span>Bandung, Indonesia</span>
               <br />
+              <span>Portfolio: <a href="https://kafka.cloudvea.site">kafka.cloudvea.site</a></span>
+              <span class="sep">|</span>
               <a href="https://www.linkedin.com/in/qolby-fahrul-rizky/">linkedin.com/in/qolby-fahrul-rizky</a>
               <span class="sep">|</span>
               <a href="https://github.com/Qcumber19">github.com/Qcumber19</a>
@@ -922,6 +925,8 @@ const CREATIVE_HTML = /* html */ `<!doctype html>
               <a href="mailto:qolbyrizky87008@gmail.com">qolbyrizky87008@gmail.com</a>
               <span class="contact-sep">•</span>
               <span>Bandung, Indonesia</span>
+              <span class="contact-sep" style="flex-basis: 100%; height: 0; overflow: hidden;"></span>
+              <span>Portfolio: <a href="https://kafka.cloudvea.site">kafka.cloudvea.site</a></span>
               <span class="contact-sep">•</span>
               <a href="https://www.linkedin.com/in/qolby-fahrul-rizky/">linkedin.com/in/qolby-fahrul-rizky</a>
               <span class="contact-sep">•</span>

@@ -25,7 +25,17 @@ export function ResumeModalContent() {
             <span aria-hidden="true">•</span>
             <span>{STUDIO_CONTACT.location}</span>
           </div>
-          <div className="flex items-center gap-4 pt-0.5 font-mono text-[10px] tracking-[0.16em] uppercase">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 font-mono text-[10px] tracking-[0.16em] uppercase">
+            {STUDIO_CONTACT.portfolioUrl && (
+              <a
+                href={STUDIO_CONTACT.portfolioUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-ink underline underline-offset-4 hover:opacity-70"
+              >
+                PORTFOLIO (KAFKA.CLOUDVEA.SITE) ↗
+              </a>
+            )}
             <a
               href={STUDIO_CONTACT.linkedinUrl}
               target="_blank"
